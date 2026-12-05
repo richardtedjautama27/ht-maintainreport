@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PT Handal Transport — Sistem Pencatatan & Laporan Perbaikan Truk</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <!-- SheetJS (XLSX) untuk Export ke Excel Asli (.xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- jsPDF untuk Generate Form PDF Resmi (.pdf) -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-modal {
+      animation: fadeSlideUp 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- HEADER PERUSAHAAN -->
+  <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Identitas Perusahaan -->
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-md shrink-0">
+          <i class="fa-solid fa-truck-fast text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-xl font-extrabold tracking-tight text-white leading-tight">
+            PT Handal Transport
+          </h1>
+          <p class="text-xs text-slate-300 mt-0.5">
+            Jl. Gubernur Sunandar Priyosudarmo 29, Krian • Sistem Pencatatan &amp; Laporan Perbaikan Truk
+          </p>
+        </div>
+      </div>
+
+      <!-- Tombol Utama Kanan Atas -->
+      <div class="flex items-center gap-2.5">
+        <!-- Dropdown Kelola Data -->
+        <div class="relative">
+          <button type="button" id="kelolaDataBtn" onclick="toggleKelolaDataMenu()"
+            class="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs sm:text-sm font-semibold px-3.5 py-2.5 rounded-xl transition cursor-pointer">
+            <i class="fa-solid fa-database text-amber-400"></i>
+            <span>Kelola Data</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-slate-400"></i>
+          </button>
+
+          <div id="kelolaDataDropdown" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-2xl border border-slate-200 py-1.5 z-40 text-slate-700 text-xs sm:text-sm">
+            <button type="button" onclick="backupDataJSON()" class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 font-medium transition cursor-pointer">
+              <i class="fa-solid fa-download text-blue-600 w-4"></i>
+              <span>Backup Data (JSON)</span>
+            </button>
+            <label class="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-2.5 font-medium transition cursor-pointer">
+              <i class="fa-solid fa-upload text-emerald-600 w-4"></i>
+              <span>Restore Data (JSON)</span>
+              <input type="file" id="restoreJsonFile" accept=".json" class="hidden" onchange="restoreDataJSON(event)">
+            </label>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button type="button" onclick="openResetAllConfirm()" class="w-full text-left px-4 py-2.5 hover:bg-rose-50 text-rose-600 flex items-center gap-2.5 font-semibold transition cursor-pointer">
+              <i class="fa-solid fa-trash-can w-4"></i>
+              <span>Reset / Hapus Semua Data</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Export ke Excel (.xlsx) -->
+        <button type="button" onclick="exportToExcel()"
+          class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-md transition cursor-pointer">
+          <i class="fa-solid fa-file-excel text-base"></i>
+          <span>Export ke Excel (.xlsx)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+
+    <!-- KARTU RINGKASAN STATISTIK -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <!-- Total Unit Tercatat -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-blue-600">Total Unit Tercatat</p>
+          <p id="statTotalUnit" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-xs text-slate-500 mt-1">Seluruh catatan perbaikan armada</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-clipboard-list"></i>
+        </div>
+      </div>
+
+      <!-- Sedang Perbaikan -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-amber-600">Sedang Perbaikan</p>
+          <p id="statSedangPerbaikan" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-xs text-slate-500 mt-1">Unit aktif di bengkel / perbaikan</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-screwdriver-wrench"></i>
+        </div>
+      </div>
+
+      <!-- Selesai Perbaikan -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-emerald-600">Selesai Perbaikan</p>
+          <p id="statSelesaiPerbaikan" class="text-3xl font-extrabold text-slate-900 mt-1">0</p>
+          <p class="text-xs text-slate-500 mt-1">Unit selesai &amp; siap operasi</p>
+        </div>
+        <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xl">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- FORM INPUT: CATAT TRUK MASUK PERBAIKAN -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center text-sm shadow-xs">
+            <i class="fa-solid fa-plus"></i>
+          </span>
+          <div>
+            <h2 class="font-bold text-slate-900 text-sm sm:text-base">Catat Truk Masuk Perbaikan</h2>
+            <p class="text-[11px] text-slate-500">Isi data kendaraan yang masuk bengkel untuk memulai pencatatan durasi &amp; SPK</p>
+          </div>
+        </div>
+        <button type="button" onclick="toggleInputForm()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-3 py-1.5 rounded-lg hover:bg-slate-200/60 transition flex items-center gap-1.5 cursor-pointer">
+          <span id="toggleFormText">Sembunyikan</span>
+          <i id="toggleFormIcon" class="fa-solid fa-chevron-up"></i>
+        </button>
+      </div>
+
+      <form id="truckEntryForm" onsubmit="handleCreateTruckRecord(event)" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <!-- Nomor Polisi (Wajib) -->
+          <div>
+            <label for="fNopol" class="block text-xs font-bold text-slate-700 mb-1.5">
+              Nomor Polisi <span class="text-rose-600">*</span>
+            </label>
+            <input type="text" id="fNopol" required placeholder="Contoh: W 9123 UQ"
+              class="w-full px-3.5 py-2.5 text-sm uppercase font-bold tracking-wide bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition">
+          </div>
+
+          <!-- Jenis / Tipe Truk (Dropdown / Input Fleksibel) -->
+          <div>
+            <label for="fJenisTruk" class="block text-xs font-bold text-slate-700 mb-1.5">
+              Jenis / Tipe Truk
+            </label>
+            <input type="text" id="fJenisTruk" list="tipeTrukOptions" placeholder="Pilih atau ketik tipe truk..."
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition">
+            <datalist id="tipeTrukOptions">
+              <option value="Tronton">
+              <option value="Wingbox">
+              <option value="Trailer">
+              <option value="Engkel">
+              <option value="Fuso">
+              <option value="Dump Truck">
+              <option value="CDD / Double">
+              <option value="Head Tractor">
+            </datalist>
+          </div>
+
+          <!-- Nama Mekanik / Bengkel -->
+          <div>
+            <label for="fMekanik" class="block text-xs font-bold text-slate-700 mb-1.5">
+              Nama Mekanik / Bengkel
+            </label>
+            <input type="text" id="fMekanik" placeholder="Contoh: Pak Slamet / Bengkel Krian"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition">
+          </div>
+
+          <!-- Waktu Masuk (datetime-local otomatis) -->
+          <div>
+            <label for="fWaktuMasuk" class="block text-xs font-bold text-slate-700 mb-1.5">
+              Waktu Masuk <span class="text-rose-600">*</span>
+            </label>
+            <input type="datetime-local" id="fWaktuMasuk" required
+              class="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+          <!-- Keluhan / Jenis Perbaikan (Wajib) -->
+          <div class="lg:col-span-6">
+            <label for="fKeluhan" class="block text-xs font-bold text-slate-700 mb-1.5">
+              Keluhan / Jenis Perbaikan <span class="text-rose-600">*</span>
+            </label>
+            <input type="text" id="fKeluhan" required placeholder="Contoh: Rem angin bocor, ganti kampas kopling & servis berkala"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition">
+          </div>
+
+          <!-- Catatan Awal -->
+          <div class="lg:col-span-4">
+            <label for="fCatatanAwal" class="block text-xs font-bold text-slate-700 mb-1.5">
+              Catatan Awal (Opsional)
+            </label>
+            <input type="text" id="fCatatanAwal" placeholder="Contoh: Sopir Pak Budi, unit parkir jalur 2"
+              class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition">
+          </div>
+
+          <!-- Tombol Simpan -->
+          <div class="lg:col-span-2">
+            <button type="submit"
+              class="w-full inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-sm px-4 py-2.5 rounded-xl shadow-sm transition cursor-pointer">
+              <i class="fa-solid fa-floppy-disk"></i>
+              <span>Simpan Truk</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- DUA TAB UTAMA & DAFTAR UNIT -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <!-- Baris Tab & Pencarian -->
+      <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <!-- Tab Switcher -->
+        <div class="inline-flex p-1 bg-slate-100 rounded-xl self-start border border-slate-200/70">
+          <button type="button" id="tabBtnActive" onclick="setActiveTab('in_progress')"
+            class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-2 cursor-pointer bg-white text-amber-700 shadow-xs">
+            <i class="fa-solid fa-wrench"></i>
+            <span>Sedang Perbaikan</span>
+            <span id="badgeActiveCount" class="px-2 py-0.5 text-[11px] rounded-full bg-amber-100 text-amber-800 font-extrabold">0</span>
+          </button>
+
+          <button type="button" id="tabBtnDone" onclick="setActiveTab('completed')"
+            class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-circle-check"></i>
+            <span>Selesai Perbaikan</span>
+            <span id="badgeDoneCount" class="px-2 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700 font-extrabold">0</span>
+          </button>
+        </div>
+
+        <!-- Pencarian Nopol / Keluhan / Mekanik -->
+        <div class="relative w-full md:w-80">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+          <input type="text" id="searchQueryInput" oninput="renderRecords()" placeholder="Cari nopol, keluhan, atau mekanik..."
+            class="w-full pl-9 pr-9 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition">
+          <button type="button" id="clearSearchIcon" onclick="resetSearchQuery()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer">
+            <i class="fa-solid fa-circle-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- TABEL DESKTOP / MAC -->
+      <div class="hidden lg:block overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+              <th class="py-3.5 px-4">No. Polisi &amp; Tipe</th>
+              <th class="py-3.5 px-4">Keluhan &amp; Catatan</th>
+              <th class="py-3.5 px-4">Mekanik / Bengkel</th>
+              <th class="py-3.5 px-4">Waktu Masuk</th>
+              <th id="colHeaderWaktuSelesai" class="py-3.5 px-4 hidden">Waktu Selesai</th>
+              <th class="py-3.5 px-4" id="colHeaderDurasi">Durasi Berjalan</th>
+              <th class="py-3.5 px-4 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="desktopRecordsBody" class="divide-y divide-slate-100 text-sm">
+            <!-- Diisi otomatis via JavaScript -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- KARTU RESPONSIF HP ANDROID / TABLET -->
+      <div id="mobileRecordsContainer" class="lg:hidden p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Diisi otomatis via JavaScript -->
+      </div>
+
+      <!-- EMPTY STATE -->
+      <div id="emptyRecordsBox" class="hidden py-14 px-4 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-2xl">
+          <i class="fa-solid fa-truck"></i>
+        </div>
+        <h3 id="emptyRecordsTitle" class="font-bold text-slate-800 text-base">Belum ada unit pada daftar ini</h3>
+        <p id="emptyRecordsSubtitle" class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mt-1">
+          Gunakan formulir di atas untuk mencatat truk yang masuk perbaikan.
+        </p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500">
+    <strong>PT Handal Transport</strong> • Jl. Gubernur Sunandar Priyosudarmo 29, Krian • Penyimpanan Lokal Otomatis, Form PDF &amp; Excel (.xlsx)
+  </footer>
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toastStack" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: KONFIRMASI SELESAI PERBAIKAN                                  -->
+  <!-- ===================================================================== -->
+  <div id="completeModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-modal">
+      <div class="bg-emerald-600 px-5 py-4 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-circle-check text-lg"></i>
+          <h3 class="font-bold text-base">Konfirmasi Selesai Perbaikan</h3>
+        </div>
+        <button type="button" onclick="closeCompleteModal()" class="text-emerald-100 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form onsubmit="submitCompleteTruck(event)" class="p-5 space-y-4">
+        <input type="hidden" id="completeTargetId">
+
+        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Unit Kendaraan</span>
+          <p id="completeUnitTitle" class="font-extrabold text-slate-900 text-base mt-0.5">-</p>
+          <p id="completeUnitComplaint" class="text-xs text-slate-600 mt-1">-</p>
+        </div>
+
+        <div>
+          <label for="completeEndTime" class="block text-xs font-bold text-slate-700 mb-1.5">
+            Waktu Selesai Perbaikan <span class="text-rose-600">*</span>
+          </label>
+          <input type="datetime-local" id="completeEndTime" required
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white">
+        </div>
+
+        <div>
+          <label for="completeNotes" class="block text-xs font-bold text-slate-700 mb-1.5">
+            Catatan Penyelesaian / Tindakan Perbaikan
+          </label>
+          <textarea id="completeNotes" rows="3" placeholder="Contoh: Penggantian kampas kopling &amp; setel rem selesai, unit sudah diuji coba"
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" onclick="closeCompleteModal()" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+            Batal
+          </button>
+          <button type="submit" class="px-5 py-2.5 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition cursor-pointer">
+            Simpan Status Selesai
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: PRATINJAU & PENGATURAN FORM PDF (.PDF)                       -->
+  <!-- ===================================================================== -->
+  <div id="pdfPreviewModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden animate-modal max-h-[93vh] flex flex-col">
+      <!-- Header Modal PDF -->
+      <div class="bg-indigo-700 px-5 py-4 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+            <i class="fa-solid fa-file-pdf text-lg"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base leading-tight">Pratinjau &amp; Pengaturan Form PDF (.pdf)</h3>
+            <p class="text-[11px] text-indigo-200">Sesuaikan detail SPK / laporan kerja bengkel sebelum mengunduh</p>
+          </div>
+        </div>
+        <button type="button" onclick="closePdfModal()" class="text-indigo-200 hover:text-white cursor-pointer p-1">
+          <i class="fa-solid fa-xmark text-xl"></i>
+        </button>
+      </div>
+
+      <!-- Body Modal PDF (Scrollable) -->
+      <div class="p-5 overflow-y-auto space-y-5 text-sm">
+
+        <!-- Bagian 1: Identitas Kop Perusahaan & Nomor SPK -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700 flex items-center gap-2">
+            <i class="fa-solid fa-building"></i> Kop Surat Perusahaan &amp; Nomor Dokumen
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="pdfCompanyName" class="block text-xs font-bold text-slate-700 mb-1">Nama Perusahaan</label>
+              <input type="text" id="pdfCompanyName" value="PT Handal Transport"
+                class="w-full px-3 py-2 text-xs sm:text-sm font-bold bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-600 outline-none">
+            </div>
+            <div>
+              <label for="pdfDocNumber" class="block text-xs font-bold text-slate-700 mb-1">Nomor Dokumen / SPK</label>
+              <input type="text" id="pdfDocNumber"
+                class="w-full px-3 py-2 text-xs sm:text-sm font-mono font-bold bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-600 outline-none">
+            </div>
+          </div>
+          <div>
+            <label for="pdfCompanyAddress" class="block text-xs font-bold text-slate-700 mb-1">Alamat Perusahaan</label>
+            <input type="text" id="pdfCompanyAddress" value="Jl. Gubernur Sunandar Priyosudarmo 29, Krian"
+              class="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-600 outline-none">
+          </div>
+        </div>
+
+        <!-- Bagian 2: Pratinjau Visual Formulir Terisi Otomatis -->
+        <div class="border-2 border-slate-300 rounded-2xl overflow-hidden bg-white shadow-xs">
+          <!-- Simulasi Kop Surat -->
+          <div class="px-4 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p id="prevKopName" class="font-extrabold text-sm sm:text-base tracking-tight">PT Handal Transport</p>
+              <p id="prevKopAddress" class="text-[11px] text-slate-300">Jl. Gubernur Sunandar Priyosudarmo 29, Krian</p>
+            </div>
+            <div class="text-right">
+              <span class="inline-block px-2.5 py-1 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-[11px]">
+                SURAT PERINTAH &amp; LAPORAN KERJA BENGKEL
+              </span>
+              <p id="prevDocNo" class="text-[11px] font-mono text-slate-300 mt-1">SPK/HT/202612/001</p>
+            </div>
+          </div>
+
+          <!-- Ringkasan Isi Kendaraan & Waktu -->
+          <div class="p-4 space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <div><span class="text-slate-500">Nomor Polisi:</span> <strong id="prevNopol" class="text-slate-900 font-bold">-</strong></div>
+              <div><span class="text-slate-500">Tipe / Jenis Truk:</span> <strong id="prevJenisTruk" class="text-slate-900 font-bold">-</strong></div>
+              <div><span class="text-slate-500">Mekanik / Bengkel:</span> <strong id="prevMekanik" class="text-indigo-700 font-bold">-</strong></div>
+              <div><span class="text-slate-500">Status Perbaikan:</span> <span id="prevStatusBadge" class="font-bold">-</span></div>
+              <div><span class="text-slate-500">Waktu Masuk:</span> <strong id="prevWaktuMasuk" class="text-slate-800">-</strong></div>
+              <div><span class="text-slate-500">Waktu Selesai:</span> <strong id="prevWaktuSelesai" class="text-slate-800">-</strong></div>
+              <div class="sm:col-span-2 pt-1 border-t border-slate-200">
+                <span class="text-slate-500">Durasi Pengerjaan:</span> <strong id="prevDurasi" class="text-slate-900">-</strong>
+              </div>
+            </div>
+
+            <div>
+              <p class="font-bold text-slate-700 mb-1">Keluhan / Kerusakan Awal:</p>
+              <div id="prevKeluhan" class="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium">-</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bagian 3: Tindakan Perbaikan / Sparepart & Penandatangan -->
+        <div class="space-y-3.5">
+          <div>
+            <label for="pdfActionDetails" class="block text-xs font-bold text-slate-700 mb-1">
+              Tindakan Perbaikan / Sparepart Diganti (Dapat Ditambah / Diedit)
+            </label>
+            <textarea id="pdfActionDetails" rows="3" placeholder="Tuliskan detail pengerjaan, penggantian sparepart, atau catatan pemeriksaan akhir..."
+              class="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:bg-white outline-none"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="pdfSignMekanik" class="block text-xs font-bold text-slate-700 mb-1">Nama Mekanik</label>
+              <input type="text" id="pdfSignMekanik" placeholder="Nama Mekanik"
+                class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:bg-white outline-none">
+            </div>
+            <div>
+              <label for="pdfSignKepala" class="block text-xs font-bold text-slate-700 mb-1">Kepala Bengkel / Pemeriksa</label>
+              <input type="text" id="pdfSignKepala" placeholder="Nama Kepala Bengkel"
+                class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:bg-white outline-none">
+            </div>
+            <div>
+              <label for="pdfSignAdmin" class="block text-xs font-bold text-slate-700 mb-1">Penerima / Admin</label>
+              <input type="text" id="pdfSignAdmin" placeholder="Nama Admin / Operasional"
+                class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:bg-white outline-none">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Modal PDF -->
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+        <button type="button" onclick="closePdfModal()" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+          Tutup
+        </button>
+        <button type="button" onclick="generateAndDownloadPDF()"
+          class="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 rounded-xl shadow-md transition cursor-pointer">
+          <i class="fa-solid fa-download"></i>
+          <span>Download Form PDF (.pdf)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: KONFIRMASI HAPUS UNIT / RESET SEMUA DATA                     -->
+  <!-- ===================================================================== -->
+  <div id="confirmActionModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 text-center animate-modal">
+      <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 text-xl">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <h3 id="confirmTitle" class="font-bold text-slate-900 text-base">Konfirmasi Hapus</h3>
+      <p id="confirmDescription" class="text-xs sm:text-sm text-slate-500 mt-1.5">Apakah Anda yakin ingin menghapus data ini?</p>
+      <div class="mt-5 flex items-center justify-center gap-2.5">
+        <button type="button" onclick="closeConfirmActionModal()" class="flex-1 px-4 py-2.5 text-sm font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition cursor-pointer">
+          Batal
+        </button>
+        <button type="button" id="confirmExecuteBtn" class="flex-1 px-4 py-2.5 text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm transition cursor-pointer">
+          Ya, Hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT APPLICATION LOGIC                                          -->
+  <!-- ===================================================================== -->
+  <script>
+    // Kunci penyimpanan lokal khusus PT Handal Transport
+    const STORAGE_KEY_RECORDS = 'pt_handal_transport_truck_repairs_v1';
+    const STORAGE_KEY_PROFILE = 'pt_handal_transport_pdf_profile_v1';
+
+    let repairRecords = [];
+    let activeTab = 'in_progress'; // 'in_progress' | 'completed'
+    let isEntryFormVisible = true;
+    let selectedPdfRecordId = null;
+    let liveDurationTimer = null;
+
+    // -----------------------------------------------------------------------
+    // INISIALISASI HALAMAN
+    // -----------------------------------------------------------------------
+    document.addEventListener('DOMContentLoaded', () => {
+      loadRecordsFromStorage();
+      setDefaultDateTimeInput('fWaktuMasuk');
+      bindLivePdfPreviewInputs();
+      renderRecords();
+
+      // Perbarui tampilan durasi berjalan setiap 60 detik
+      liveDurationTimer = setInterval(() => {
+        if (activeTab === 'in_progress') {
+          renderRecords();
+        }
+      }, 60000);
+
+      // Tutup dropdown Kelola Data bila klik di luar area
+      document.addEventListener('click', (e) => {
+        const btn = document.getElementById('kelolaDataBtn');
+        const menu = document.getElementById('kelolaDataDropdown');
+        if (btn && menu && !btn.contains(e.target) && !menu.contains(e.target)) {
+          menu.classList.add('hidden');
+        }
+      });
+    });
+
+    // -----------------------------------------------------------------------
+    // UTILITAS WAKTU & DURASI
+    // -----------------------------------------------------------------------
+    function setDefaultDateTimeInput(elementId) {
+      const el = document.getElementById(elementId);
+      if (!el) return;
+      const now = new Date();
+      const offsetMs = now.getTimezoneOffset() * 60000;
+      const localISO = new Date(now.getTime() - offsetMs).toISOString().slice(0, 16);
+      el.value = localISO;
+    }
+
+    function formatDisplayDateTime(isoString) {
+      if (!isoString) return '-';
+      const dt = new Date(isoString);
+      if (isNaN(dt.getTime())) return isoString;
+      const dd = String(dt.getDate()).padStart(2, '0');
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const yyyy = dt.getFullYear();
+      const hh = String(dt.getHours()).padStart(2, '0');
+      const min = String(dt.getMinutes()).padStart(2, '0');
+      return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+    }
+
+    function calculateDurationText(startIso, endIso = null) {
+      if (!startIso) return '-';
+      const start = new Date(startIso);
+      const end = endIso ? new Date(endIso) : new Date();
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) return '-';
+
+      const diffMs = Math.max(0, end.getTime() - start.getTime());
+      const totalMinutes = Math.floor(diffMs / 60000);
+      const days = Math.floor(totalMinutes / (60 * 24));
+      const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+      const minutes = totalMinutes % 60;
+
+      const parts = [];
+      if (days > 0) parts.push(`${days} hari`);
+      if (hours > 0) parts.push(`${hours} jam`);
+      parts.push(`${minutes} menit`);
+      return parts.join(' ');
+    }
+
+    // -----------------------------------------------------------------------
+    // PENYIMPANAN LOCALSTORAGE
+    // -----------------------------------------------------------------------
+    function loadRecordsFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_RECORDS);
+        repairRecords = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(repairRecords)) repairRecords = [];
+      } catch (err) {
+        console.error('Gagal membaca localStorage:', err);
+        repairRecords = [];
+      }
+    }
+
+    function saveRecordsToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(repairRecords));
+      } catch (err) {
+        showToast('Gagal menyimpan data ke penyimpanan lokal browser.', 'error');
+      }
+    }
+
+    function getPdfProfileSettings() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_PROFILE);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.error('Gagal membaca profil PDF:', e);
+      }
+      return {
+        companyName: 'PT Handal Transport',
+        companyAddress: 'Jl. Gubernur Sunandar Priyosudarmo 29, Krian',
+        kepalaBengkel: '',
+        adminName: ''
+      };
+    }
+
+    function savePdfProfileSettings(profile) {
+      try {
+        localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(profile));
+      } catch (e) {
+        console.error('Gagal menyimpan profil PDF:', e);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // NOTIFIKASI TOAST & ESCAPE HTML
+    // -----------------------------------------------------------------------
+    function showToast(message, type = 'success') {
+      const stack = document.getElementById('toastStack');
+      const toast = document.createElement('div');
+      const styles = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        error: 'bg-rose-700 text-white border-rose-400',
+        info: 'bg-blue-700 text-white border-blue-400'
+      };
+      const icons = {
+        success: 'fa-circle-check text-emerald-400',
+        error: 'fa-circle-exclamation text-rose-200',
+        info: 'fa-circle-info text-blue-200'
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl border-l-4 text-xs sm:text-sm font-medium animate-modal ${styles[type] || styles.success}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.success}"></i><span>${escapeHtml(message)}</span>`;
+      stack.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // -----------------------------------------------------------------------
+    // INTERAKSI FORM INPUT & TAB
+    // -----------------------------------------------------------------------
+    function toggleInputForm() {
+      const form = document.getElementById('truckEntryForm');
+      const label = document.getElementById('toggleFormText');
+      const icon = document.getElementById('toggleFormIcon');
+      isEntryFormVisible = !isEntryFormVisible;
+      if (isEntryFormVisible) {
+        form.classList.remove('hidden');
+        label.textContent = 'Sembunyikan';
+        icon.className = 'fa-solid fa-chevron-up';
+      } else {
+        form.classList.add('hidden');
+        label.textContent = 'Tampilkan Form';
+        icon.className = 'fa-solid fa-chevron-down';
+      }
+    }
+
+    function handleCreateTruckRecord(event) {
+      event.preventDefault();
+      const nopol = document.getElementById('fNopol').value.trim().toUpperCase();
+      const jenisTruk = document.getElementById('fJenisTruk').value.trim() || 'Truk Operasional';
+      const mekanik = document.getElementById('fMekanik').value.trim() || '-';
+      const waktuMasuk = document.getElementById('fWaktuMasuk').value;
+      const keluhan = document.getElementById('fKeluhan').value.trim();
+      const catatanAwal = document.getElementById('fCatatanAwal').value.trim();
+
+      if (!nopol || !keluhan || !waktuMasuk) {
+        showToast('Mohon lengkapi Nomor Polisi, Keluhan, dan Waktu Masuk.', 'error');
+        return;
+      }
+
+      const newRecord = {
+        id: 'HT-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        spkSeq: repairRecords.length + 1,
+        nopol,
+        jenisTruk,
+        mekanik,
+        keluhan,
+        catatanAwal,
+        tindakanPerbaikan: '',
+        status: 'in_progress', // 'in_progress' | 'completed'
+        waktuMasuk,
+        waktuSelesai: ''
+      };
+
+      repairRecords.unshift(newRecord);
+      saveRecordsToStorage();
+
+      // Reset form & perbarui waktu masuk ke saat ini
+      document.getElementById('truckEntryForm').reset();
+      setDefaultDateTimeInput('fWaktuMasuk');
+
+      activeTab = 'in_progress';
+      updateTabAppearance();
+      renderRecords();
+      showToast(`Unit ${nopol} berhasil dicatat masuk perbaikan.`);
+    }
+
+    function setActiveTab(tabName) {
+      activeTab = tabName;
+      updateTabAppearance();
+      renderRecords();
+    }
+
+    function updateTabAppearance() {
+      const btnActive = document.getElementById('tabBtnActive');
+      const btnDone = document.getElementById('tabBtnDone');
+      const badgeActive = document.getElementById('badgeActiveCount');
+      const badgeDone = document.getElementById('badgeDoneCount');
+      const colWaktuSelesai = document.getElementById('colHeaderWaktuSelesai');
+      const colDurasi = document.getElementById('colHeaderDurasi');
+
+      if (activeTab === 'in_progress') {
+        btnActive.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-2 cursor-pointer bg-white text-amber-700 shadow-xs';
+        badgeActive.className = 'px-2 py-0.5 text-[11px] rounded-full bg-amber-100 text-amber-800 font-extrabold';
+
+        btnDone.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900';
+        badgeDone.className = 'px-2 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700 font-extrabold';
+
+        colWaktuSelesai.classList.add('hidden');
+        colDurasi.textContent = 'Durasi Berjalan';
+      } else {
+        btnDone.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-2 cursor-pointer bg-white text-emerald-700 shadow-xs';
+        badgeDone.className = 'px-2 py-0.5 text-[11px] rounded-full bg-emerald-100 text-emerald-800 font-extrabold';
+
+        btnActive.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-2 cursor-pointer text-slate-600 hover:text-slate-900';
+        badgeActive.className = 'px-2 py-0.5 text-[11px] rounded-full bg-slate-200 text-slate-700 font-extrabold';
+
+        colWaktuSelesai.classList.remove('hidden');
+        colDurasi.textContent = 'Total Durasi';
+      }
+    }
+
+    function resetSearchQuery() {
+      document.getElementById('searchQueryInput').value = '';
+      renderRecords();
+    }
+
+    // -----------------------------------------------------------------------
+    // RENDER DAFTAR DATA (TABEL DESKTOP & KARTU MOBILE)
+    // -----------------------------------------------------------------------
+    function renderRecords() {
+      const inProgressList = repairRecords.filter(r => r.status === 'in_progress');
+      const completedList = repairRecords.filter(r => r.status === 'completed');
+
+      // Update Kartu Statistik & Badge
+      document.getElementById('statTotalUnit').textContent = repairRecords.length;
+      document.getElementById('statSedangPerbaikan').textContent = inProgressList.length;
+      document.getElementById('statSelesaiPerbaikan').textContent = completedList.length;
+      document.getElementById('badgeActiveCount').textContent = inProgressList.length;
+      document.getElementById('badgeDoneCount').textContent = completedList.length;
+
+      // Filter pencarian
+      const query = document.getElementById('searchQueryInput').value.trim().toLowerCase();
+      const clearIcon = document.getElementById('clearSearchIcon');
+      if (query) {
+        clearIcon.classList.remove('hidden');
+      } else {
+        clearIcon.classList.add('hidden');
+      }
+
+      const sourceList = activeTab === 'in_progress' ? inProgressList : completedList;
+      const filtered = sourceList.filter(item => {
+        if (!query) return true;
+        return (
+          (item.nopol || '').toLowerCase().includes(query) ||
+          (item.jenisTruk || '').toLowerCase().includes(query) ||
+          (item.keluhan || '').toLowerCase().includes(query) ||
+          (item.mekanik || '').toLowerCase().includes(query) ||
+          (item.catatanAwal || '').toLowerCase().includes(query)
+        );
+      });
+
+      const tbody = document.getElementById('desktopRecordsBody');
+      const mobileWrap = document.getElementById('mobileRecordsContainer');
+      const emptyBox = document.getElementById('emptyRecordsBox');
+
+      tbody.innerHTML = '';
+      mobileWrap.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyBox.classList.remove('hidden');
+        document.getElementById('emptyRecordsTitle').textContent = query
+          ? 'Data tidak ditemukan'
+          : (activeTab === 'in_progress' ? 'Tidak ada truk yang sedang perbaikan' : 'Belum ada riwayat truk selesai perbaikan');
+        document.getElementById('emptyRecordsSubtitle').textContent = query
+          ? `Tidak ada catatan yang cocok dengan kata kunci "${query}".`
+          : (activeTab === 'in_progress'
+              ? 'Semua armada PT Handal Transport dalam kondisi siap operasi.'
+              : 'Klik tombol "Selesai" pada tab Sedang Perbaikan untuk memindahkan unit ke daftar ini.');
+        return;
+      }
+
+      emptyBox.classList.add('hidden');
+
+      filtered.forEach(item => {
+        const isDone = item.status === 'completed';
+        const durationText = isDone
+          ? calculateDurationText(item.waktuMasuk, item.waktuSelesai)
+          : calculateDurationText(item.waktuMasuk, null);
+
+        const catatanGabungan = [
+          item.catatanAwal ? `Awal: ${item.catatanAwal}` : '',
+          item.tindakanPerbaikan ? `Selesai: ${item.tindakanPerbaikan}` : ''
+        ].filter(Boolean).join(' • ');
+
+        // 1. RENDER BARIS DESKTOP
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/90 transition align-top';
+        tr.innerHTML = `
+          <td class="py-3.5 px-4">
+            <div class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-900 text-amber-400 font-extrabold text-xs tracking-wider">
+              ${escapeHtml(item.nopol)}
+            </div>
+            <div class="text-xs font-semibold text-slate-600 mt-1">${escapeHtml(item.jenisTruk)}</div>
+          </td>
+          <td class="py-3.5 px-4 max-w-xs">
+            <p class="font-semibold text-slate-900 text-sm leading-snug">${escapeHtml(item.keluhan)}</p>
+            ${catatanGabungan ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(catatanGabungan)}</p>` : ''}
+          </td>
+          <td class="py-3.5 px-4">
+            <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+              <i class="fa-solid fa-user-gear text-slate-500"></i>
+              ${escapeHtml(item.mekanik)}
+            </span>
+          </td>
+          <td class="py-3.5 px-4 text-xs font-medium text-slate-700 whitespace-nowrap">
+            ${formatDisplayDateTime(item.waktuMasuk)}
+          </td>
+          ${isDone ? `
+            <td class="py-3.5 px-4 text-xs font-medium text-emerald-700 whitespace-nowrap">
+              ${formatDisplayDateTime(item.waktuSelesai)}
+            </td>
+          ` : ''}
+          <td class="py-3.5 px-4 whitespace-nowrap">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+              <i class="fa-regular fa-clock"></i>
+              ${escapeHtml(durationText)}
+            </span>
+          </td>
+          <td class="py-3.5 px-4 text-right whitespace-nowrap">
+            <div class="inline-flex items-center justify-end gap-1.5">
+              ${!isDone ? `
+                <button type="button" onclick="openCompleteModal('${item.id}')"
+                  class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-xs transition cursor-pointer">
+                  <i class="fa-solid fa-check"></i>
+                  <span>Selesai</span>
+                </button>
+              ` : ''}
+              <button type="button" onclick="openPdfModal('${item.id}')"
+                class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-xs transition cursor-pointer">
+                <i class="fa-solid fa-file-pdf"></i>
+                <span>Form PDF</span>
+              </button>
+              <button type="button" onclick="openDeleteRecordConfirm('${item.id}')" title="Hapus Data"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+
+        // 2. RENDER KARTU MOBILE / TABLET
+        const card = document.createElement('div');
+        card.className = 'bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col justify-between gap-3';
+        card.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="inline-block px-2.5 py-1 rounded-lg bg-slate-900 text-amber-400 font-extrabold text-xs tracking-wider">
+                  ${escapeHtml(item.nopol)}
+                </span>
+                <p class="text-xs font-semibold text-slate-500 mt-1">${escapeHtml(item.jenisTruk)}</p>
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                <i class="fa-regular fa-clock"></i>
+                ${escapeHtml(durationText)}
+              </span>
+            </div>
+
+            <div>
+              <p class="text-sm font-bold text-slate-900 leading-snug">${escapeHtml(item.keluhan)}</p>
+              ${catatanGabungan ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(catatanGabungan)}</p>` : ''}
+            </div>
+
+            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100 text-xs space-y-1 text-slate-600">
+              <div class="flex justify-between">
+                <span>Mekanik:</span>
+                <strong class="text-slate-800">${escapeHtml(item.mekanik)}</strong>
+              </div>
+              <div class="flex justify-between">
+                <span>Masuk:</span>
+                <span class="font-medium text-slate-800">${formatDisplayDateTime(item.waktuMasuk)}</span>
+              </div>
+              ${isDone ? `
+                <div class="flex justify-between">
+                  <span>Selesai:</span>
+                  <span class="font-semibold text-emerald-700">${formatDisplayDateTime(item.waktuSelesai)}</span>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center gap-2">
+            ${!isDone ? `
+              <button type="button" onclick="openCompleteModal('${item.id}')"
+                class="flex-1 inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 px-3 rounded-xl transition cursor-pointer">
+                <i class="fa-solid fa-check"></i>
+                <span>Selesai</span>
+              </button>
+            ` : ''}
+            <button type="button" onclick="openPdfModal('${item.id}')"
+              class="flex-1 inline-flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2.5 px-3 rounded-xl transition cursor-pointer">
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>Form PDF</span>
+            </button>
+            <button type="button" onclick="openDeleteRecordConfirm('${item.id}')" title="Hapus"
+              class="w-10 h-9 inline-flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition cursor-pointer shrink-0">
+              <i class="fa-solid fa-trash-can text-xs"></i>
+            </button>
+          </div>
+        `;
+        mobileWrap.appendChild(card);
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // MODAL SELESAI PERBAIKAN
+    // -----------------------------------------------------------------------
+    function openCompleteModal(id) {
+      const record = repairRecords.find(r => r.id === id);
+      if (!record) return;
+
+      document.getElementById('completeTargetId').value = record.id;
+      document.getElementById('completeUnitTitle').textContent = `${record.nopol} — ${record.jenisTruk}`;
+      document.getElementById('completeUnitComplaint').textContent = `Keluhan: ${record.keluhan}`;
+      document.getElementById('completeNotes').value = record.tindakanPerbaikan || '';
+      setDefaultDateTimeInput('completeEndTime');
+
+      document.getElementById('completeModal').classList.remove('hidden');
+    }
+
+    function closeCompleteModal() {
+      document.getElementById('completeModal').classList.add('hidden');
+    }
+
+    function submitCompleteTruck(event) {
+      event.preventDefault();
+      const id = document.getElementById('completeTargetId').value;
+      const endTime = document.getElementById('completeEndTime').value;
+      const notes = document.getElementById('completeNotes').value.trim();
+
+      const idx = repairRecords.findIndex(r => r.id === id);
+      if (idx === -1) return;
+
+      if (new Date(endTime) < new Date(repairRecords[idx].waktuMasuk)) {
+        showToast('Waktu selesai tidak boleh lebih awal dari waktu masuk.', 'error');
+        return;
+      }
+
+      repairRecords[idx].status = 'completed';
+      repairRecords[idx].waktuSelesai = endTime;
+      if (notes) {
+        repairRecords[idx].tindakanPerbaikan = notes;
+      }
+
+      saveRecordsToStorage();
+      closeCompleteModal();
+      renderRecords();
+      showToast(`Unit ${repairRecords[idx].nopol} ditandai Selesai Perbaikan.`);
+    }
+
+    // -----------------------------------------------------------------------
+    // MODAL FORM PDF & GENERATOR PDF (jsPDF)
+    // -----------------------------------------------------------------------
+    function generateDefaultSpkNumber(record) {
+      const dt = record.waktuMasuk ? new Date(record.waktuMasuk) : new Date();
+      const yyyy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const seqNum = String(record.spkSeq || 1).padStart(3, '0');
+      return `SPK/HT/${yyyy}${mm}/${seqNum}`;
+    }
+
+    function bindLivePdfPreviewInputs() {
+      const nameInput = document.getElementById('pdfCompanyName');
+      const addrInput = document.getElementById('pdfCompanyAddress');
+      const docInput = document.getElementById('pdfDocNumber');
+
+      nameInput.addEventListener('input', () => {
+        document.getElementById('prevKopName').textContent = nameInput.value || 'PT Handal Transport';
+      });
+      addrInput.addEventListener('input', () => {
+        document.getElementById('prevKopAddress').textContent = addrInput.value || 'Jl. Gubernur Sunandar Priyosudarmo 29, Krian';
+      });
+      docInput.addEventListener('input', () => {
+        document.getElementById('prevDocNo').textContent = docInput.value || '-';
+      });
+    }
+
+    function openPdfModal(id) {
+      const record = repairRecords.find(r => r.id === id);
+      if (!record) return;
+      selectedPdfRecordId = id;
+
+      const profile = getPdfProfileSettings();
+      const companyName = profile.companyName || 'PT Handal Transport';
+      const companyAddress = profile.companyAddress || 'Jl. Gubernur Sunandar Priyosudarmo 29, Krian';
+      const docNumber = generateDefaultSpkNumber(record);
+
+      document.getElementById('pdfCompanyName').value = companyName;
+      document.getElementById('pdfCompanyAddress').value = companyAddress;
+      document.getElementById('pdfDocNumber').value = docNumber;
+
+      // Update simulasi kop surat
+      document.getElementById('prevKopName').textContent = companyName;
+      document.getElementById('prevKopAddress').textContent = companyAddress;
+      document.getElementById('prevDocNo').textContent = docNumber;
+
+      // Isi data otomatis ke pratinjau
+      const isDone = record.status === 'completed';
+      const durasi = isDone
+        ? calculateDurationText(record.waktuMasuk, record.waktuSelesai)
+        : calculateDurationText(record.waktuMasuk, null) + ' (Masih Berjalan)';
+
+      document.getElementById('prevNopol').textContent = record.nopol;
+      document.getElementById('prevJenisTruk').textContent = record.jenisTruk;
+      document.getElementById('prevMekanik').textContent = record.mekanik;
+      document.getElementById('prevWaktuMasuk').textContent = formatDisplayDateTime(record.waktuMasuk);
+      document.getElementById('prevWaktuSelesai').textContent = isDone ? formatDisplayDateTime(record.waktuSelesai) : 'Belum Selesai';
+      document.getElementById('prevDurasi').textContent = durasi;
+      document.getElementById('prevKeluhan').textContent = record.keluhan + (record.catatanAwal ? ` (Catatan awal: ${record.catatanAwal})` : '');
+
+      const statusBadge = document.getElementById('prevStatusBadge');
+      if (isDone) {
+        statusBadge.textContent = 'SELESAI PERBAIKAN';
+        statusBadge.className = 'font-bold text-emerald-700';
+      } else {
+        statusBadge.textContent = 'SEDANG PERBAIKAN';
+        statusBadge.className = 'font-bold text-amber-700';
+      }
+
+      // Isi tindakan & penandatangan
+      document.getElementById('pdfActionDetails').value = record.tindakanPerbaikan || '';
+      document.getElementById('pdfSignMekanik').value = record.mekanik !== '-' ? record.mekanik : '';
+      document.getElementById('pdfSignKepala').value = profile.kepalaBengkel || '';
+      document.getElementById('pdfSignAdmin').value = profile.adminName || '';
+
+      document.getElementById('pdfPreviewModal').classList.remove('hidden');
+    }
+
+    function closePdfModal() {
+      document.getElementById('pdfPreviewModal').classList.add('hidden');
+      selectedPdfRecordId = null;
+    }
+
+    function generateAndDownloadPDF() {
+      const record = repairRecords.find(r => r.id === selectedPdfRecordId);
+      if (!record) return;
+
+      const companyName = document.getElementById('pdfCompanyName').value.trim() || 'PT Handal Transport';
+      const companyAddress = document.getElementById('pdfCompanyAddress').value.trim() || 'Jl. Gubernur Sunandar Priyosudarmo 29, Krian';
+      const docNumber = document.getElementById('pdfDocNumber').value.trim() || generateDefaultSpkNumber(record);
+      const actionDetails = document.getElementById('pdfActionDetails').value.trim();
+      const signMekanik = document.getElementById('pdfSignMekanik').value.trim();
+      const signKepala = document.getElementById('pdfSignKepala').value.trim();
+      const signAdmin = document.getElementById('pdfSignAdmin').value.trim();
+
+      // Simpan perubahan tindakan perbaikan ke data unit & simpan profil kop/penandatangan
+      record.tindakanPerbaikan = actionDetails;
+      saveRecordsToStorage();
+      savePdfProfileSettings({
+        companyName,
+        companyAddress,
+        kepalaBengkel: signKepala,
+        adminName: signAdmin
+      });
+      renderRecords();
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+        const marginL = 15;
+        const marginR = 15;
+        const pageW = 210;
+        const contentW = pageW - marginL - marginR; // 180mm
+        let y = 16;
+
+        // -------------------------------------------------------------------
+        // 1. KOP SURAT PERUSAHAAN
+        // -------------------------------------------------------------------
+        doc.setFillColor(15, 23, 42); // Slate-900
+        doc.roundedRect(marginL, y, contentW, 24, 2.5, 2.5, 'F');
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(15);
+        doc.text(companyName.toUpperCase(), marginL + 5, y + 9.5);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(226, 232, 240);
+        doc.text(companyAddress, marginL + 5, y + 16);
+        doc.text('Divisi Bengkel & Pemeliharaan Armada Truk', marginL + 5, y + 21);
+
+        // Badge Nomor Dokumen di Kanan Kop
+        doc.setFillColor(245, 158, 11); // Amber-500
+        doc.roundedRect(marginL + contentW - 56, y + 4, 51, 16, 2, 2, 'F');
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.text('NO. DOKUMEN / SPK', marginL + contentW - 30.5, y + 9.5, { align: 'center' });
+        doc.setFontSize(8.5);
+        doc.text(docNumber, marginL + contentW - 30.5, y + 15.5, { align: 'center' });
+
+        y += 30;
+
+        // Judul Formulir
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12);
+        doc.text('FORMULIR SURAT PERINTAH KERJA & LAPORAN PERBAIKAN TRUK', pageW / 2, y, { align: 'center' });
+
+        y += 3;
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.6);
+        doc.line(marginL, y, marginL + contentW, y);
+        y += 6;
+
+        // -------------------------------------------------------------------
+        // 2. KOTAK DETAIL KENDARAAN & WAKTU PENGERJAAN
+        // -------------------------------------------------------------------
+        const isDone = record.status === 'completed';
+        const statusText = isDone ? 'SELESAI PERBAIKAN' : 'SEDANG PERBAIKAN';
+        const waktuMasukStr = formatDisplayDateTime(record.waktuMasuk);
+        const waktuSelesaiStr = isDone ? formatDisplayDateTime(record.waktuSelesai) : 'Belum Selesai';
+        const durasiStr = isDone
+          ? calculateDurationText(record.waktuMasuk, record.waktuSelesai)
+          : calculateDurationText(record.waktuMasuk, null) + ' (Berjalan)';
+
+        // Header Sub-bagian
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.3);
+        doc.rect(marginL, y, contentW, 7, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(30, 41, 59);
+        doc.text('A. DATA KENDARAAN & WAKTU PERBAIKAN', marginL + 3, y + 4.8);
+        y += 7;
+
+        // Grid 2 Kolom x 4 Baris
+        const rowH = 8;
+        const halfW = contentW / 2;
+        const gridRows = [
+          [
+            { label: 'Nomor Polisi', val: record.nopol, boldVal: true },
+            { label: 'Status Perbaikan', val: statusText, boldVal: true }
+          ],
+          [
+            { label: 'Tipe / Jenis Truk', val: record.jenisTruk, boldVal: false },
+            { label: 'Waktu Masuk', val: waktuMasukStr, boldVal: false }
+          ],
+          [
+            { label: 'Mekanik / Bengkel', val: record.mekanik, boldVal: false },
+            { label: 'Waktu Selesai', val: waktuSelesaiStr, boldVal: false }
+          ],
+          [
+            { label: 'Catatan Awal', val: record.catatanAwal || '-', boldVal: false },
+            { label: 'Total Durasi', val: durasiStr, boldVal: true }
+          ]
+        ];
+
+        gridRows.forEach((pair) => {
+          // Kolom Kiri
+          doc.rect(marginL, y, halfW, rowH);
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(pair[0].label + ':', marginL + 3, y + 5.2);
+
+          doc.setFont('helvetica', pair[0].boldVal ? 'bold' : 'normal');
+          doc.setTextColor(15, 23, 42);
+          const leftVal = doc.splitTextToSize(String(pair[0].val), halfW - 36)[0] || '-';
+          doc.text(leftVal, marginL + 34, y + 5.2);
+
+          // Kolom Kanan
+          doc.rect(marginL + halfW, y, halfW, rowH);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(100, 116, 139);
+          doc.text(pair[1].label + ':', marginL + halfW + 3, y + 5.2);
+
+          doc.setFont('helvetica', pair[1].boldVal ? 'bold' : 'normal');
+          if (pair[1].label === 'Status Perbaikan') {
+            if (isDone) doc.setTextColor(5, 150, 105);
+            else doc.setTextColor(217, 119, 6);
+          } else {
+            doc.setTextColor(15, 23, 42);
+          }
+          const rightVal = doc.splitTextToSize(String(pair[1].val), halfW - 36)[0] || '-';
+          doc.text(rightVal, marginL + halfW + 34, y + 5.2);
+
+          y += rowH;
+        });
+
+        y += 6;
+
+        // -------------------------------------------------------------------
+        // 3. KOTAK KELUHAN & JENIS KERUSAKAN
+        // -------------------------------------------------------------------
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(148, 163, 184);
+        doc.rect(marginL, y, contentW, 7, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(30, 41, 59);
+        doc.text('B. KELUHAN / JENIS KERUSAKAN YANG DILAPORKAN', marginL + 3, y + 4.8);
+        y += 7;
+
+        const complaintLines = doc.splitTextToSize(record.keluhan || '-', contentW - 6);
+        const complaintBoxH = Math.max(22, complaintLines.length * 5 + 8);
+        doc.rect(marginL, y, contentW, complaintBoxH);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(complaintLines, marginL + 3, y + 6);
+        y += complaintBoxH + 6;
+
+        // -------------------------------------------------------------------
+        // 4. KOTAK TINDAKAN PERBAIKAN / SPAREPART DIGANTI
+        // -------------------------------------------------------------------
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(148, 163, 184);
+        doc.rect(marginL, y, contentW, 7, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(30, 41, 59);
+        doc.text('C. TINDAKAN PERBAIKAN, SPAREPART DIGANTI & CATATAN PEMERIKSAAN', marginL + 3, y + 4.8);
+        y += 7;
+
+        const actionText = actionDetails || '..........................................................................................................................................\n..........................................................................................................................................';
+        const actionLines = doc.splitTextToSize(actionText, contentW - 6);
+        const actionBoxH = Math.max(36, actionLines.length * 5 + 10);
+        doc.rect(marginL, y, contentW, actionBoxH);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text(actionLines, marginL + 3, y + 6);
+        y += actionBoxH + 8;
+
+        // -------------------------------------------------------------------
+        // 5. KOLOM TANDA TANGAN (MEKANIK, KEPALA BENGKEL, ADMIN/OPERASIONAL)
+        // -------------------------------------------------------------------
+        const todayStr = formatDisplayDateTime(new Date().toISOString()).split(' ')[0];
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.setTextColor(51, 65, 85);
+        doc.text(`Krian, ${todayStr}`, marginL + contentW - 3, y, { align: 'right' });
+        y += 4;
+
+        const colW = contentW / 3;
+        const signBoxH = 34;
+        const signColumns = [
+          { title: 'Dikerjakan Oleh,', role: 'Mekanik / Bengkel', name: signMekanik },
+          { title: 'Diperiksa Oleh,', role: 'Kepala Bengkel', name: signKepala },
+          { title: 'Diketahui / Diterima,', role: 'Admin / Operasional', name: signAdmin }
+        ];
+
+        signColumns.forEach((col, idx) => {
+          const xPos = marginL + idx * colW;
+          doc.setDrawColor(148, 163, 184);
+          doc.rect(xPos, y, colW, signBoxH);
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(8.5);
+          doc.setTextColor(71, 85, 105);
+          doc.text(col.title, xPos + colW / 2, y + 5.5, { align: 'center' });
+
+          doc.setFont('helvetica', 'bold');
+          doc.text(col.role, xPos + colW / 2, y + 10, { align: 'center' });
+
+          // Garis nama terang
+          const displayName = col.name ? `( ${col.name} )` : '( .................................... )';
+          doc.setFont('helvetica', col.name ? 'bold' : 'normal');
+          doc.setTextColor(15, 23, 42);
+          doc.text(displayName, xPos + colW / 2, y + signBoxH - 4, { align: 'center' });
+        });
+
+        // Footer kecil dokumen
+        doc.setFont('helvetica', 'italic');
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text(`Dicetak dari Sistem Bengkel ${companyName} • ${docNumber}`, pageW / 2, 287, { align: 'center' });
+
+        // Simpan file PDF
+        const cleanNopol = record.nopol.replace(/[^A-Z0-9]/gi, '_');
+        const cleanDoc = docNumber.replace(/[^A-Z0-9]/gi, '_');
+        doc.save(`Form_Perbaikan_${cleanNopol}_${cleanDoc}.pdf`);
+
+        showToast(`Form PDF untuk unit ${record.nopol} berhasil diunduh.`);
+      } catch (err) {
+        console.error('Error membuat PDF:', err);
+        showToast('Terjadi kesalahan saat membuat file PDF.', 'error');
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // EXPORT KE EXCEL (.XLSX) DENGAN 3 SHEET RAPI
+    // -----------------------------------------------------------------------
+    function exportToExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum siap. Pastikan koneksi internet aktif.', 'error');
+        return;
+      }
+
+      if (repairRecords.length === 0) {
+        showToast('Belum ada data perbaikan truk untuk di-export.', 'info');
+        return;
+      }
+
+      const mapRow = (item, index) => {
+        const isDone = item.status === 'completed';
+        return {
+          'No': index + 1,
+          'No. SPK': generateDefaultSpkNumber(item),
+          'Nomor Polisi': item.nopol,
+          'Tipe / Jenis Truk': item.jenisTruk,
+          'Status': isDone ? 'Selesai Perbaikan' : 'Sedang Perbaikan',
+          'Keluhan / Jenis Perbaikan': item.keluhan,
+          'Mekanik / Bengkel': item.mekanik,
+          'Waktu Masuk': formatDisplayDateTime(item.waktuMasuk),
+          'Waktu Selesai': isDone ? formatDisplayDateTime(item.waktuSelesai) : '-',
+          'Durasi': isDone
+            ? calculateDurationText(item.waktuMasuk, item.waktuSelesai)
+            : calculateDurationText(item.waktuMasuk, null),
+          'Catatan Awal': item.catatanAwal || '-',
+          'Tindakan Perbaikan': item.tindakanPerbaikan || '-'
+        };
+      };
+
+      const allSheetRows = repairRecords.map((item, idx) => mapRow(item, idx));
+      const inProgressRows = repairRecords
+        .filter(r => r.status === 'in_progress')
+        .map((item, idx) => mapRow(item, idx));
+      const completedRows = repairRecords
+        .filter(r => r.status === 'completed')
+        .map((item, idx) => mapRow(item, idx));
+
+      const emptyFallback = [{
+        'No': '',
+        'No. SPK': '',
+        'Nomor Polisi': 'Tidak ada data',
+        'Tipe / Jenis Truk': '',
+        'Status': '',
+        'Keluhan / Jenis Perbaikan': '',
+        'Mekanik / Bengkel': '',
+        'Waktu Masuk': '',
+        'Waktu Selesai': '',
+        'Durasi': '',
+        'Catatan Awal': '',
+        'Tindakan Perbaikan': ''
+      }];
+
+      const wb = XLSX.utils.book_new();
+
+      const buildStyledSheet = (rows) => {
+        const ws = XLSX.utils.json_to_sheet(rows.length ? rows : emptyFallback);
+        ws['!cols'] = [
+          { wch: 5 },  // No
+          { wch: 20 }, // No. SPK
+          { wch: 16 }, // Nomor Polisi
+          { wch: 18 }, // Tipe Truk
+          { wch: 19 }, // Status
+          { wch: 36 }, // Keluhan
+          { wch: 22 }, // Mekanik
+          { wch: 18 }, // Waktu Masuk
+          { wch: 18 }, // Waktu Selesai
+          { wch: 20 }, // Durasi
+          { wch: 26 }, // Catatan Awal
+          { wch: 34 }  // Tindakan Perbaikan
+        ];
+        return ws;
+      };
+
+      XLSX.utils.book_append_sheet(wb, buildStyledSheet(allSheetRows), 'Semua Data');
+      XLSX.utils.book_append_sheet(wb, buildStyledSheet(inProgressRows), 'Sedang Perbaikan');
+      XLSX.utils.book_append_sheet(wb, buildStyledSheet(completedRows), 'Selesai Perbaikan');
+
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+      XLSX.writeFile(wb, `Laporan_Perbaikan_Truk_PT_Handal_Transport_${stamp}.xlsx`);
+
+      showToast('File Excel (.xlsx) 3 sheet berhasil diunduh.');
+    }
+
+    // -----------------------------------------------------------------------
+    // KELOLA DATA: BACKUP JSON, RESTORE JSON, HAPUS UNIT & RESET SEMUA
+    // -----------------------------------------------------------------------
+    function toggleKelolaDataMenu() {
+      const dropdown = document.getElementById('kelolaDataDropdown');
+      dropdown.classList.toggle('hidden');
+    }
+
+    function backupDataJSON() {
+      document.getElementById('kelolaDataDropdown').classList.add('hidden');
+      const payload = {
+        company: 'PT Handal Transport',
+        address: 'Jl. Gubernur Sunandar Priyosudarmo 29, Krian',
+        exportedAt: new Date().toISOString(),
+        records: repairRecords
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `Backup_Perbaikan_Truk_PT_Handal_Transport_${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON berhasil diunduh.');
+    }
+
+    function restoreDataJSON(event) {
+      document.getElementById('kelolaDataDropdown').classList.add('hidden');
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedList = Array.isArray(parsed) ? parsed : parsed.records;
+          if (!Array.isArray(importedList)) {
+            throw new Error('Format file JSON tidak valid.');
+          }
+          repairRecords = importedList;
+          saveRecordsToStorage();
+          renderRecords();
+          showToast(`Berhasil memulihkan ${repairRecords.length} catatan unit truk.`);
+        } catch (err) {
+          showToast('File JSON tidak valid atau rusak.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function openDeleteRecordConfirm(id) {
+      const record = repairRecords.find(r => r.id === id);
+      if (!record) return;
+
+      document.getElementById('confirmTitle').textContent = 'Hapus Catatan Unit';
+      document.getElementById('confirmDescription').textContent = `Yakin ingin menghapus catatan perbaikan truk ${record.nopol} (${record.jenisTruk})?`;
+
+      const execBtn = document.getElementById('confirmExecuteBtn');
+      execBtn.onclick = () => {
+        repairRecords = repairRecords.filter(r => r.id !== id);
+        saveRecordsToStorage();
+        closeConfirmActionModal();
+        renderRecords();
+        showToast(`Catatan unit ${record.nopol} telah dihapus.`);
+      };
+
+      document.getElementById('confirmActionModal').classList.remove('hidden');
+    }
+
+    function openResetAllConfirm() {
+      document.getElementById('kelolaDataDropdown').classList.add('hidden');
+      document.getElementById('confirmTitle').textContent = 'Reset / Hapus Semua Data';
+      document.getElementById('confirmDescription').textContent = 'Seluruh catatan truk sedang perbaikan maupun selesai akan dihapus permanen dari browser ini. Pastikan Anda sudah Backup JSON atau Export Excel.';
+
+      const execBtn = document.getElementById('confirmExecuteBtn');
+      execBtn.onclick = () => {
+        repairRecords = [];
+        saveRecordsToStorage();
+        closeConfirmActionModal();
+        renderRecords();
+        showToast('Seluruh data berhasil direset.', 'info');
+      };
+
+      document.getElementById('confirmActionModal').classList.remove('hidden');
+    }
+
+    function closeConfirmActionModal() {
+      document.getElementById('confirmActionModal').classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
